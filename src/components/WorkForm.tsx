@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { CATEGORIES, Category, Work } from "@/lib/types";
+import { CATEGORIES, Category, Chapter, Work } from "@/lib/types";
 
 interface Props {
   mode: "new" | "edit";
@@ -14,6 +14,12 @@ const inputClass =
 const labelClass = "mb-1.5 block text-sm font-medium text-white/80";
 const hintClass = "mt-1 text-xs text-white/40";
 
+function swap<T>(arr: T[], a: number, b: number): T[] {
+  const next = [...arr];
+  [next[a], next[b]] = [next[b], next[a]];
+  return next;
+}
+
 export default function WorkForm({ mode, initial }: Props) {
   const router = useRouter();
   const [category, setCategory] = useState<Category>(
@@ -21,6 +27,9 @@ export default function WorkForm({ mode, initial }: Props) {
   );
   const [featured, setFeatured] = useState<boolean>(initial?.featured === 1);
   const [generateQr, setGenerateQr] = useState<boolean>(false);
+  const [chapters, setChapters] = useState<Chapter[]>(
+    initial?.chapters ?? []
+  );
   const [keptScreens, setKeptScreens] = useState<string[]>(
     initial?.screenshots ?? []
   );
@@ -56,6 +65,7 @@ export default function WorkForm({ mode, initial }: Props) {
       if (existingVideo) fd.set("existingVideo", existingVideo);
       if (existingQr) fd.set("existingQr", existingQr);
       fd.set("existingScreenshots", JSON.stringify(keptScreens));
+      fd.set("chapters", JSON.stringify(chapters));
 
       const url =
         mode === "new" ? "/api/works" : `/api/works/${initial!.id}`;
@@ -198,17 +208,125 @@ export default function WorkForm({ mode, initial }: Props) {
         />
       </div>
 
-      {/* Article body */}
+      {/* Article body + chapters */}
       {isArticle && (
-        <div>
-          <label className={labelClass}>正文（小说 / 文章内容）</label>
-          <textarea
-            name="body"
-            rows={14}
-            defaultValue={initial?.body ?? ""}
-            placeholder="在此粘贴文章或小说全文……"
-            className={`${inputClass} font-mono leading-relaxed`}
-          />
+        <div className="space-y-3">
+          <div>
+            <label className={labelClass}>正文（短文直接写这里，可选）</label>
+            <textarea
+              name="body"
+              rows={8}
+              defaultValue={initial?.body ?? ""}
+              placeholder="短文/单章内容可直接写在这里；若使用下方“分章节”，长篇将按章节展示。"
+              className={`${inputClass} font-mono leading-relaxed`}
+            />
+          </div>
+
+          <div className="rounded-xl border border-white/10 bg-white/5 p-4">
+            <div className="mb-3 flex items-center justify-between">
+              <div>
+                <span className="text-sm font-medium text-white/80">
+                  分章节（长篇小说 / 多章文章）
+                </span>
+                <p className={hintClass}>
+                  添加章节后，阅读页会显示章节目录，读者可逐章查看、上一章 / 下一章翻页。
+                </p>
+              </div>
+              <span className="shrink-0 rounded-full bg-white/10 px-2.5 py-1 text-xs text-white/60">
+                {chapters.length} 章
+              </span>
+            </div>
+
+            <div className="space-y-3">
+              {chapters.map((ch, i) => (
+                <div
+                  key={i}
+                  className="rounded-lg border border-white/10 bg-black/20 p-3"
+                >
+                  <div className="mb-2 flex items-center gap-2">
+                    <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-violet-500/25 text-xs text-white/80">
+                      {i + 1}
+                    </span>
+                    <input
+                      value={ch.title}
+                      onChange={(e) =>
+                        setChapters((prev) =>
+                          prev.map((c, j) =>
+                            j === i ? { ...c, title: e.target.value } : c
+                          )
+                        )
+                      }
+                      placeholder={`第 ${i + 1} 章标题`}
+                      className="flex-1 rounded-lg border border-white/15 bg-white/5 px-3 py-1.5 text-sm outline-none focus:border-violet-400"
+                    />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setChapters((prev) =>
+                          i > 0
+                            ? swap(prev, i, i - 1)
+                            : prev
+                        )
+                      }
+                      disabled={i === 0}
+                      title="上移"
+                      className="grid h-7 w-7 place-items-center rounded-lg border border-white/15 text-white/60 hover:bg-white/10 disabled:opacity-30"
+                    >
+                      ↑
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setChapters((prev) =>
+                          i < prev.length - 1
+                            ? swap(prev, i, i + 1)
+                            : prev
+                        )
+                      }
+                      disabled={i === chapters.length - 1}
+                      title="下移"
+                      className="grid h-7 w-7 place-items-center rounded-lg border border-white/15 text-white/60 hover:bg-white/10 disabled:opacity-30"
+                    >
+                      ↓
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setChapters((prev) => prev.filter((_, j) => j !== i))
+                      }
+                      title="删除本章"
+                      className="grid h-7 w-7 place-items-center rounded-lg border border-white/15 text-rose-400 hover:bg-rose-500/20"
+                    >
+                      ✕
+                    </button>
+                  </div>
+                  <textarea
+                    value={ch.content}
+                    onChange={(e) =>
+                      setChapters((prev) =>
+                        prev.map((c, j) =>
+                          j === i ? { ...c, content: e.target.value } : c
+                        )
+                      )
+                    }
+                    rows={8}
+                    placeholder="本章正文……"
+                    className="w-full rounded-lg border border-white/15 bg-white/5 px-3 py-2 font-mono text-sm leading-relaxed outline-none focus:border-violet-400"
+                  />
+                </div>
+              ))}
+            </div>
+
+            <button
+              type="button"
+              onClick={() =>
+                setChapters((prev) => [...prev, { title: "", content: "" }])
+              }
+              className="mt-3 rounded-full border border-white/15 px-4 py-2 text-sm text-white/70 hover:bg-white/10"
+            >
+              + 添加章节
+            </button>
+          </div>
         </div>
       )}
 

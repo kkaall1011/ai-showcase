@@ -3,6 +3,7 @@ import fs from "fs";
 import path from "path";
 import {
   Category,
+  Chapter,
   Work,
   WorkRow,
   rowToWork,
@@ -24,6 +25,7 @@ function getDb(): Database.Database {
       title TEXT NOT NULL,
       description TEXT NOT NULL DEFAULT '',
       body TEXT,
+      chapters TEXT,
       cover TEXT,
       video_url TEXT,
       link_url TEXT,
@@ -34,6 +36,13 @@ function getDb(): Database.Database {
       updated_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
   `);
+  // Migrate older databases that predate the chapters column.
+  const cols = db.prepare("PRAGMA table_info(works)").all() as {
+    name: string;
+  }[];
+  if (!cols.some((c) => c.name === "chapters")) {
+    db.exec("ALTER TABLE works ADD COLUMN chapters TEXT");
+  }
   return db;
 }
 
@@ -49,6 +58,7 @@ export interface WorkInput {
   title: string;
   description?: string;
   body?: string | null;
+  chapters?: Chapter[];
   cover?: string | null;
   videoUrl?: string | null;
   linkUrl?: string | null;
@@ -89,15 +99,16 @@ export function getWork(id: number): Work | null {
 export function createWork(input: WorkInput): Work {
   const stmt = db().prepare(`
     INSERT INTO works
-      (category, title, description, body, cover, video_url, link_url, qr_url, screenshots, featured)
+      (category, title, description, body, chapters, cover, video_url, link_url, qr_url, screenshots, featured)
     VALUES
-      (@category, @title, @description, @body, @cover, @video_url, @link_url, @qr_url, @screenshots, @featured)
+      (@category, @title, @description, @body, @chapters, @cover, @video_url, @link_url, @qr_url, @screenshots, @featured)
   `);
   const info = stmt.run({
     category: input.category,
     title: input.title,
     description: input.description ?? "",
     body: input.body ?? null,
+    chapters: JSON.stringify(input.chapters ?? []),
     cover: input.cover ?? null,
     video_url: input.videoUrl ?? null,
     link_url: input.linkUrl ?? null,
@@ -117,6 +128,7 @@ export function updateWork(id: number, input: WorkInput): Work | null {
       title = @title,
       description = @description,
       body = @body,
+      chapters = @chapters,
       cover = @cover,
       video_url = @video_url,
       link_url = @link_url,
@@ -132,6 +144,7 @@ export function updateWork(id: number, input: WorkInput): Work | null {
     title: input.title,
     description: input.description ?? "",
     body: input.body ?? null,
+    chapters: JSON.stringify(input.chapters ?? []),
     cover: input.cover ?? null,
     video_url: input.videoUrl ?? null,
     link_url: input.linkUrl ?? null,

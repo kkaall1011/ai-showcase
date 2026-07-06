@@ -70,13 +70,20 @@ export function categoryMeta(key: string): CategoryMeta | undefined {
   return CATEGORIES.find((c) => c.key === key);
 }
 
+export interface Chapter {
+  title: string;
+  content: string;
+}
+
 export interface Work {
   id: number;
   category: Category;
   title: string;
   description: string;
-  /** Long text body, used for articles / novels */
+  /** Long text body, used for articles / novels without chapters */
   body: string | null;
+  /** Ordered chapters for long articles / novels */
+  chapters: Chapter[];
   /** Cover image path (also used as the video thumbnail / card image) */
   cover: string | null;
   /** Uploaded video file path */
@@ -98,6 +105,7 @@ export interface WorkRow {
   title: string;
   description: string;
   body: string | null;
+  chapters: string | null;
   cover: string | null;
   video_url: string | null;
   link_url: string | null;
@@ -118,12 +126,28 @@ export function rowToWork(row: WorkRow): Work {
       screenshots = [];
     }
   }
+  let chapters: Chapter[] = [];
+  if (row.chapters) {
+    try {
+      const parsed = JSON.parse(row.chapters);
+      if (Array.isArray(parsed)) {
+        chapters = parsed
+          .filter(
+            (c) => c && typeof c.title === "string" && typeof c.content === "string"
+          )
+          .map((c) => ({ title: c.title, content: c.content }));
+      }
+    } catch {
+      chapters = [];
+    }
+  }
   return {
     id: row.id,
     category: row.category,
     title: row.title,
     description: row.description,
     body: row.body,
+    chapters,
     cover: row.cover,
     videoUrl: row.video_url,
     linkUrl: row.link_url,

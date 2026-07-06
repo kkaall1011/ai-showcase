@@ -3,6 +3,7 @@ import Link from "next/link";
 import SiteHeader from "@/components/SiteHeader";
 import SiteFooter from "@/components/SiteFooter";
 import Gallery from "@/components/Gallery";
+import ChapterReader from "@/components/ChapterReader";
 import { getWork } from "@/lib/db";
 import { categoryMeta } from "@/lib/types";
 
@@ -156,8 +157,14 @@ export default function WorkDetail({ params }: { params: { id: string } }) {
           </section>
         )}
 
-        {/* Article body */}
-        {isArticle && work.body && (
+        {/* Article: chaptered reader takes precedence over single body */}
+        {isArticle && work.chapters.length > 0 && (
+          <section className="mb-8">
+            <ChapterReader chapters={work.chapters} />
+          </section>
+        )}
+
+        {isArticle && work.chapters.length === 0 && work.body && (
           <section className="mb-8 rounded-2xl border border-white/10 glass p-6 md:p-10">
             <div className="prose-cn text-white/80">{work.body}</div>
           </section>

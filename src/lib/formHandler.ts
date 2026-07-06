@@ -1,5 +1,5 @@
 import { WorkInput } from "./db";
-import { Category } from "./types";
+import { Category, Chapter } from "./types";
 import { saveFile, generateVideoThumbnail, generateQrCode } from "./storage";
 
 const VALID_CATEGORIES: Category[] = [
@@ -19,6 +19,24 @@ function isFile(v: FormDataEntryValue | null): v is File {
   return v instanceof File && v.size > 0 && v.name !== "";
 }
 
+/** Parse the JSON-encoded chapters field, keeping only non-empty chapters. */
+function parseChapters(v: FormDataEntryValue | null): Chapter[] {
+  const raw = str(v);
+  if (!raw) return [];
+  try {
+    const arr = JSON.parse(raw);
+    if (!Array.isArray(arr)) return [];
+    return arr
+      .map((c) => ({
+        title: typeof c?.title === "string" ? c.title.trim() : "",
+        content: typeof c?.content === "string" ? c.content : "",
+      }))
+      .filter((c) => c.title !== "" || c.content.trim() !== "");
+  } catch {
+    return [];
+  }
+}
+
 /**
  * Parse a multipart form into a WorkInput, saving any uploaded files and
  * generating video thumbnails / QR codes as needed.
@@ -33,6 +51,7 @@ export async function parseWorkForm(form: FormData): Promise<WorkInput> {
 
   const description = str(form.get("description"));
   const body = str(form.get("body")) || null;
+  const chapters = parseChapters(form.get("chapters"));
   const linkUrl = str(form.get("linkUrl")) || null;
   const featured = str(form.get("featured")) === "on" || str(form.get("featured")) === "true";
 
@@ -94,6 +113,7 @@ export async function parseWorkForm(form: FormData): Promise<WorkInput> {
     title,
     description,
     body,
+    chapters,
     cover,
     videoUrl,
     linkUrl,
