@@ -1,6 +1,11 @@
 import { WorkInput } from "./db";
 import { Category, Chapter } from "./types";
-import { saveFile, generateVideoThumbnail, generateQrCode } from "./storage";
+import {
+  saveFile,
+  generateVideoThumbnail,
+  generateQrCode,
+  generateWebsiteThumbnail,
+} from "./storage";
 
 const VALID_CATEGORIES: Category[] = [
   "video",
@@ -106,6 +111,12 @@ export async function parseWorkForm(form: FormData): Promise<WorkInput> {
     if (genQr && linkUrl) {
       qrUrl = await generateQrCode(linkUrl);
     }
+  }
+
+  // Website: if no cover was provided, auto-capture the homepage screenshot.
+  if (category === "website" && !cover && linkUrl) {
+    const shot = await generateWebsiteThumbnail(linkUrl);
+    if (shot) cover = shot;
   }
 
   return {

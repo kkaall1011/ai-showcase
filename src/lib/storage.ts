@@ -75,6 +75,60 @@ export async function generateVideoThumbnail(
   return null;
 }
 
+/**
+ * Capture a screenshot of a website's homepage to use as its thumbnail.
+ * Uses headless Chromium via Playwright. Returns the public path, or null
+ * if anything fails (missing browser, unreachable site, timeout, ...), so
+ * callers can gracefully fall back to a placeholder.
+ */
+export async function generateWebsiteThumbnail(
+  url: string
+): Promise<string | null> {
+  if (!/^https?:\/\//i.test(url)) return null;
+  ensureDir();
+  const filename = randomName(".jpg");
+  const dest = path.join(UPLOAD_DIR, filename);
+  let browser: import("playwright").Browser | null = null;
+  try {
+    const { chromium } = await import("playwright");
+    browser = await chromium.launch({
+      args: ["--no-sandbox", "--disable-setuid-sandbox"],
+    });
+    const page = await browser.newPage({
+      viewport: { width: 1280, height: 800 },
+      deviceScaleFactor: 1,
+    });
+    await page.goto(url, { waitUntil: "networkidle", timeout: 25000 });
+    // Give lazy content a brief moment to settle.
+    await page.waitForTimeout(1500);
+    await page.screenshot({
+      path: dest,
+      type: "jpeg",
+      quality: 80,
+      clip: { x: 0, y: 0, width: 1280, height: 800 },
+    });
+    if (fs.existsSync(dest)) {
+      return `${UPLOAD_URL_PREFIX}/${filename}`;
+    }
+    return null;
+  } catch {
+    try {
+      if (fs.existsSync(dest)) fs.unlinkSync(dest);
+    } catch {
+      /* ignore */
+    }
+    return null;
+  } finally {
+    if (browser) {
+      try {
+        await browser.close();
+      } catch {
+        /* ignore */
+      }
+    }
+  }
+}
+
 /** Generate a QR code PNG for the given text. Returns public path. */
 export async function generateQrCode(text: string): Promise<string> {
   ensureDir();
